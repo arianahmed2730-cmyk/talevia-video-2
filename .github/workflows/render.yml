@@ -1,0 +1,36 @@
+name: Render Point Roberts video
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          ZIP=$(ls *.zip | head -n1)
+          echo "Using $ZIP"
+          mkdir -p work && unzip -oq "$ZIP" -d work
+          ROOT=$(dirname "$(find work -name render.py | head -n1)")
+          echo "ROOT=$PWD/$ROOT" >> $GITHUB_ENV
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y ffmpeg
+          pip install numpy opencv-python-headless pillow requests scikit-image
+      - name: Download real NASA satellite maps
+        run: cd "$ROOT" && python fetch_nasa_map.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NASA_maps_check
+          path: ${{ env.ROOT }}/assets/maps/*.png
+      - name: Render video
+        run: cd "$ROOT" && python render.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Point_Roberts_video
+          path: ${{ env.ROOT }}/output/*.mp4
+          compression-level: 0
